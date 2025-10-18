@@ -29,7 +29,7 @@ def main():
                 running = False
 
         engine.handle_input()
-        engine.update()
+        engine.update(SCREEN)
         engine.render(SCREEN)
 
         pygame.display.flip()

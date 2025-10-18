@@ -21,6 +21,9 @@ class GameEngine:
         self.ai_score = 0
         self.font = pygame.font.SysFont("Arial", 30)
 
+        self.winning_score = 5  # Default "Best of 5"
+
+
     def handle_input(self):
         keys = pygame.key.get_pressed()
         if keys[pygame.K_w]:
@@ -28,10 +31,20 @@ class GameEngine:
         if keys[pygame.K_s]:
             self.player.move(10, self.height)
 
-    def update(self):
+    def update(self,screen):
+        # Move the ball first
         self.ball.move()
-        self.ball.check_collision(self.player, self.ai)
 
+        # Immediately check for paddle collisions (prevents tunneling)
+        if self.ball.rect().colliderect(self.player.rect()):
+            self.ball.x = self.player.x + self.player.width  # push ball outside paddle
+            self.ball.velocity_x = abs(self.ball.velocity_x)  # bounce right
+
+        elif self.ball.rect().colliderect(self.ai.rect()):
+            self.ball.x = self.ai.x - self.ball.width  # push ball outside paddle
+            self.ball.velocity_x = -abs(self.ball.velocity_x)  # bounce left
+
+        # Then check for scoring (ball out of bounds)
         if self.ball.x <= 0:
             self.ai_score += 1
             self.ball.reset()
@@ -39,7 +52,13 @@ class GameEngine:
             self.player_score += 1
             self.ball.reset()
 
+        # AI paddle tracking
         self.ai.auto_track(self.ball, self.height)
+
+        # ✅ Check game over
+        if screen:
+            self.check_game_over(screen)
+
 
     def render(self, screen):
         # Draw paddles and ball
@@ -53,3 +72,56 @@ class GameEngine:
         ai_text = self.font.render(str(self.ai_score), True, WHITE)
         screen.blit(player_text, (self.width//4, 20))
         screen.blit(ai_text, (self.width * 3//4, 20))
+
+    def check_game_over(self, screen):
+        # Check for winner
+        if self.player_score == self.winning_score or self.ai_score == self.winning_score:
+            winner_text = "Player Wins!" if self.player_score == self.winning_score else "AI Wins!"
+            text_surface = self.font.render(winner_text, True, WHITE)
+
+            # Show winner message
+            screen.fill((0, 0, 0))
+            screen.blit(text_surface, (self.width // 2 - text_surface.get_width() // 2,
+                                    self.height // 2 - 100))
+
+            # Show replay options
+            options = [
+                "Press 3 for Best of 3",
+                "Press 5 for Best of 5",
+                "Press 7 for Best of 7",
+                "Press ESC to Exit"
+            ]
+
+            y_offset = self.height // 2
+            for option in options:
+                opt_surface = self.font.render(option, True, WHITE)
+                screen.blit(opt_surface, (self.width // 2 - opt_surface.get_width() // 2, y_offset))
+                y_offset += 40
+
+            pygame.display.flip()
+
+            # Wait for player choice
+            waiting = True
+            while waiting:
+                for event in pygame.event.get():
+                    if event.type == pygame.QUIT:
+                        pygame.quit()
+                        exit()
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_3:
+                            self.winning_score = 3
+                            waiting = False
+                        elif event.key == pygame.K_5:
+                            self.winning_score = 5
+                            waiting = False
+                        elif event.key == pygame.K_7:
+                            self.winning_score = 7
+                            waiting = False
+                        elif event.key == pygame.K_ESCAPE:
+                            pygame.quit()
+                            exit()
+
+            # Reset game state for next round
+            self.player_score = 0
+            self.ai_score = 0
+            self.ball.reset()
